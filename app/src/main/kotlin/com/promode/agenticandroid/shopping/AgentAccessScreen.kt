@@ -28,12 +28,14 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 /**
- * Who may call this app's functions, and the one switch the app itself controls.
+ * Who may call this app's functions, and the switches the app itself controls.
  *
- * - The platform decides which callers get through: a caller needs EXECUTE_APP_FUNCTIONS or
+ * - The platform decides which callers get through: a caller needs EXECUTE_APP_FUNCTIONS (plus a
+ *   place on the device allowlist and the user's "Automation" permission) or
  *   EXECUTE_APP_FUNCTIONS_SYSTEM. The list below shows which packages on this device hold them.
- * - The app decides whether each function is enabled. clearList ships disabled
- *   (isEnabled = false) and only this switch turns it on, through setAppFunctionEnabled.
+ * - The app decides each function's access level (@AppFunctionAccessLevel) and whether it is
+ *   enabled. clearList is limited to system callers, ships disabled (isEnabled = false), and only
+ *   this switch turns it on, through setAppFunctionEnabled.
  */
 @Composable
 fun AgentAccessScreen() {
@@ -80,8 +82,8 @@ fun AgentAccessScreen() {
         item {
             Text(
                 "Off by default. While it's off, the system refuses every clearList call before " +
-                    "this app's process hears about it. While it's on, clearList still refuses " +
-                    "when the phone is locked.",
+                    "this app's process hears about it. clearList is also limited to callers " +
+                    "holding EXECUTE_APP_FUNCTIONS_SYSTEM, and it refuses when the phone is locked.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -93,9 +95,10 @@ fun AgentAccessScreen() {
         items(holders) { Text(it, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall) }
         item {
             Text(
-                "Holding EXECUTE_APP_FUNCTIONS is not the whole check: on Android 17 the caller " +
-                    "must also be on the device allowlist for this app. Holders of " +
-                    "EXECUTE_APP_FUNCTIONS_SYSTEM skip the allowlist.",
+                "Holding EXECUTE_APP_FUNCTIONS is not the whole check. The caller must also be on " +
+                    "the device allowlist for this app, and on Android 17.2 the user can allow or " +
+                    "block it under Automation settings. Holders of EXECUTE_APP_FUNCTIONS_SYSTEM " +
+                    "skip both.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

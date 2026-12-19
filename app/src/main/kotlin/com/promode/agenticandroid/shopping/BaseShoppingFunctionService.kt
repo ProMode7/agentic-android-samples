@@ -4,10 +4,13 @@ import android.app.ActivityManager
 import android.app.KeyguardManager
 import android.os.Process
 import android.os.SystemClock
+import androidx.appfunctions.AppFunctionAccessLevel
 import androidx.appfunctions.AppFunctionDeclaration
 import androidx.appfunctions.AppFunctionDeniedException
 import androidx.appfunctions.AppFunctionService
 import androidx.appfunctions.AppFunctionServiceEntryPoint
+import androidx.appfunctions.ExperimentalAppFunctionsApi
+import androidx.appfunctions.metadata.AppFunctionMetadata
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -78,7 +81,14 @@ abstract class BaseShoppingFunctionService : AppFunctionService() {
      *
      * @return The number of items removed.
      */
+    @OptIn(ExperimentalAppFunctionsApi::class) // Non-experimental from 1.1.0-alpha02.
     @AppFunctionDeclaration(isDescribedByKDoc = true, isEnabled = false)
+    // Only callers holding EXECUTE_APP_FUNCTIONS_SYSTEM (and this app) may call it. Android 17.2
+    // enforces this in system_server; on older versions Jetpack checks it instead.
+    @AppFunctionAccessLevel(
+        level = AppFunctionMetadata.ACCESS_LEVEL_SYSTEM,
+        isCompatEnforcementEnabled = true,
+    )
     internal fun clearList(): Long {
         recordCall("clearList")
         // The platform already decided this caller may call us. Whether this action is OK

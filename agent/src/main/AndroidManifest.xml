@@ -3,8 +3,9 @@
 
     <!--
         Any app can ask for this permission. Whether it gets it depends on how the device
-        defines it: on Android 17 builds without the agent access API it is
-        internal|privileged, so an app installed from a store or with adb never holds it.
+        defines it: privileged before Android 17.2 (internal|privileged, with knownSigner
+        added on 17.1), normal on Android 17.2. Holding it is not enough either way: the
+        system also checks a device allowlist, and this app isn't on it.
     -->
     <uses-permission android:name="android.permission.EXECUTE_APP_FUNCTIONS" />
 

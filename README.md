@@ -72,34 +72,39 @@ What this tag adds:
 
 | File | What it demonstrates |
 |---|---|
-| [`BaseShoppingFunctionService.kt`](app/src/main/kotlin/com/promode/agenticandroid/shopping/BaseShoppingFunctionService.kt) | `clearList` ships disabled (`isEnabled = false`). When enabled, it still refuses with `AppFunctionDeniedException` while the phone is locked. |
+| [`BaseShoppingFunctionService.kt`](app/src/main/kotlin/com/promode/agenticandroid/shopping/BaseShoppingFunctionService.kt) | `clearList` is limited to system callers with `@AppFunctionAccessLevel(ACCESS_LEVEL_SYSTEM)`, ships disabled (`isEnabled = false`), and refuses with `AppFunctionDeniedException` while the phone is locked. |
 | [`AgentAccessScreen.kt`](app/src/main/kotlin/com/promode/agenticandroid/shopping/AgentAccessScreen.kt) | An "Agent access" tab: a switch that calls `setAppFunctionEnabled` for `clearList`, and the packages on this device that hold `EXECUTE_APP_FUNCTIONS` or `EXECUTE_APP_FUNCTIONS_SYSTEM`. |
-| [`agent/`](agent/src/main/kotlin/com/promode/agenticandroid/agent/TinyAgentActivity.kt) | **Tiny Agent**, a second app that requests `EXECUTE_APP_FUNCTIONS` and calls `addItem`. It's an ordinary app, so the system refuses it. |
+| [`agent/`](agent/src/main/kotlin/com/promode/agenticandroid/agent/TinyAgentActivity.kt) | **Tiny Agent**, a second app that requests `EXECUTE_APP_FUNCTIONS` and calls `addItem`. On Android 17.2 it gets the permission, and the system still refuses it because it isn't on the device allowlist. |
 
 <p>
-  <img src="docs/e03-agent-access.png" width="270" alt="Agent access tab: the clearList switch turned on, and the five permission holders on an Android 17 emulator">
+  <img src="docs/e03-agent-access.png" width="270" alt="Agent access tab on Android 17.2: the clearList switch, and the permission holders including Tiny Agent">
 </p>
 
-Reproduce it:
+Reproduce it on Android 17.2 (API 37.2):
 
 ```
 ./gradlew :app:installDebug :agent:installDebug
 
-# 1. An ordinary app asks. Refused before the shopping app starts.
+# 1. An ordinary app asks. It holds the permission, but it isn't allowlisted.
 adb shell am force-stop com.promode.agenticandroid.shopping
 adb shell am start -n com.promode.agenticandroid.agent/.TinyAgentActivity --ez run true
 adb logcat -d -s TinyAgent
-#   EXECUTE_APP_FUNCTIONS granted: false
-#   Error 1000: Caller does not have permission to execute the appfunction
+#   EXECUTE_APP_FUNCTIONS granted: true
+#   Error 1000: Caller com.promode.agenticandroid.agent is not allowed to call com.promode.agenticandroid.shopping
 
-# 2. The shell holds the permission, but clearList is disabled.
+# 2. Who is allowlisted, and for what
+adb shell cmd app_function list-agents
+adb shell cmd app_function list-targets-for-agent --agent com.promode.agenticandroid.agent
+#   null (Agent not allowlisted)
+
+# 3. The shell holds EXECUTE_APP_FUNCTIONS_SYSTEM, but clearList is disabled.
 adb shell cmd app_function execute-app-function \
   --package com.promode.agenticandroid.shopping \
   --function "com.promode.agenticandroid.shopping.BaseShoppingFunctionService#clearList" \
   --parameters "'{}'"
 #   ... The app function is disabled (code 1002) ...
 
-# 3. Turn it on (the app's switch, or the shell), lock the phone, call again.
+# 4. Turn it on (the app's switch, or the shell), lock the phone, call again.
 adb shell cmd app_function set-enabled \
   --package com.promode.agenticandroid.shopping \
   --function "com.promode.agenticandroid.shopping.BaseShoppingFunctionService#clearList" \
@@ -108,12 +113,14 @@ adb shell cmd app_function set-enabled \
 #   ... Unlock the phone to clear the shopping list. (code 1000) ...
 ```
 
+On the Android 17.1 emulator, `EXECUTE_APP_FUNCTIONS` is privileged, so step 1 fails earlier with `Caller does not have permission to execute the appfunction`. The Automation page in Settings (`adb shell am start -a android.app.action.MANAGE_APP_INTERACTION_ACCESS`) shows which apps each allowlisted assistant may automate.
+
 ## Requirements
 
 - Android Studio with a JDK 17+ (the bundled JBR works).
 - A device or emulator running **Android 17 (API 37)** for the `adb` commands below. The app installs on Android 16 (API 36), but the `cmd app_function` shell command first appears in Android 17.
 
-Pinned toolchain (see [`gradle/libs.versions.toml`](gradle/libs.versions.toml)): AGP 9.4.0 with built-in Kotlin, Kotlin 2.3.10, KSP 2.3.10, `androidx.appfunctions` 1.0.0-beta01, compileSdk/targetSdk 37, minSdk 36.
+Pinned toolchain (see [`gradle/libs.versions.toml`](gradle/libs.versions.toml)): AGP 9.4.0 with built-in Kotlin, Kotlin 2.3.10, KSP 2.3.10, `androidx.appfunctions` 1.0.0, compileSdk/targetSdk 37, minSdk 36.
 
 ## Build and run
 
@@ -186,7 +193,7 @@ unzip -p app/build/outputs/apk/debug/app-debug.apk assets/shopping_functions.xml
 
 ## Status
 
-AppFunctions is a beta/experimental preview feature in the platform and `1.0.0-beta01` in Jetpack. APIs may change between releases; each episode tag records the versions it was verified against.
+AppFunctions is a beta/experimental preview feature in the platform and stable (`1.0.0`) in Jetpack. APIs may change between releases; each episode tag records the versions it was verified against.
 
 ## License
 
